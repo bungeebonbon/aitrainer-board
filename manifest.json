@@ -1,0 +1,15 @@
+{
+  "name": "ai trainer專案內容｜經營看板",
+  "short_name": "經營看板",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#edf2f8",
+  "theme_color": "#122448",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
