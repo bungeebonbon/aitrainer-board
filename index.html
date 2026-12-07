@@ -13,7 +13,7 @@ const METRICS = [
   { id: 'm2', name: '總練習次數', unit: '%', target: 150, red: 100, higher: true },
   { id: 'm3', name: '未通過數量', unit: '%', target: 80, red: 70, higher: true }
 ];
-const APP_VERSION = "1";
+const APP_VERSION = "2";
 </script>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon.svg">
@@ -29,6 +29,9 @@ h2{font-size:20px;margin:19px 0 12px}article{margin-bottom:12px}h3{margin:0;font
 .meta,.hint{font-size:14px;color:#435474;line-height:1.6;margin:4px 0;overflow-wrap:anywhere}.trend{margin:10px 0 0}.trend svg{display:block;width:100%;height:82px;background:#f4f7fb;border-radius:10px}.trend figcaption{display:flex;justify-content:space-between;gap:5px;font-size:12px;color:#435474;padding-top:4px}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:white;padding:8px 14px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #152c4a12}nav a{width:min(48%,342px);text-align:center;padding:12px;color:#29416c;text-decoration:none;border-radius:10px;font-weight:700}nav a[aria-current]{background:#e4edff;color:#183e91}
 label{display:block;margin:0 0 14px;font-weight:700}input,select{display:block;width:100%;padding:11px;border:1px solid #a4b3ca;border-radius:8px;margin-top:5px;background:white;color:#142344}form button{width:100%}dialog{border:0;width:min(calc(100% - 24px),410px);color:inherit}dialog::backdrop{background:#1123499c}.dialog-head{display:flex;align-items:center;justify-content:space-between}.dialog-head h2{margin:0}.qr-tabs{display:flex;gap:8px;margin:16px 0}.qr-tabs button[aria-pressed=false]{color:#234da2;background:#e4edff}#qr-image{text-align:center}#qr-image img{max-width:100%;height:auto}.notice{color:#961c31;font-weight:700}
+textarea{font:inherit;display:block;width:100%;min-height:76px;resize:vertical;padding:11px;border:1px solid #a4b3ca;border-radius:8px;margin-top:5px;color:#142344}
+nav a{width:min(33.33%,228px);padding-inline:4px}.count-badge{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 4px;margin-left:4px;background:#a81f35;color:white;border-radius:50%;font-size:12px}.count-badge[hidden]{display:none}
+.qr-tabs{flex-wrap:wrap}.issue-details{margin:10px 0;overflow-wrap:anywhere}.issue-details dt{font-weight:700;margin-top:7px}.issue-details dd{margin:2px 0 0;white-space:pre-wrap}.decision-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.decision-actions button{flex:1;padding-inline:9px}
 </style>
 </head>
 <body>
@@ -37,7 +40,10 @@ label{display:block;margin:0 0 14px;font-weight:700}input,select{display:block;w
   <aside class="mode"><strong id="mode-title"></strong><p id="mode-copy"></p></aside>
   <p id="upgrade" class="notice" role="status" hidden>有新版，3 秒後自動更新</p>
   <p id="error" class="notice" role="status" hidden></p>
-  <section id="dashboard"><h2 id="summary"></h2><div id="cards"></div></section>
+  <section id="dashboard"><h2 id="summary"></h2><div id="cards"></div>
+    <h2>待裁示</h2><div id="pending-issues"></div>
+    <h2>最近裁示</h2><div id="recent-decisions"></div>
+  </section>
   <section id="input-view" hidden>
     <h2>回報數字</h2>
     <form id="report">
@@ -49,12 +55,35 @@ label{display:block;margin:0 0 14px;font-weight:700}input,select{display:block;w
       <p id="report-status" role="status"></p>
     </form>
   </section>
+  <section id="report-view" hidden>
+    <h2>主管回報</h2>
+    <form id="issue-form">
+      <label>回報人<input name="reporter" maxlength="80" required></label>
+      <label>一句話主旨<input name="title" maxlength="150" required></label>
+      <label>發生什麼事<textarea name="what" maxlength="2000" required></textarea></label>
+      <label>影響多大<textarea name="impact" maxlength="2000" required></textarea></label>
+      <label>要董事長決定什麼<textarea name="ask" maxlength="2000" required></textarea></label>
+      <label>什麼時候要答案<input name="due" type="date" required></label>
+      <button id="issue-submit" type="submit">送出主管回報</button>
+      <p id="issue-report-status" role="status"></p>
+    </form>
+    <h2>我回報過的事</h2><div id="my-issues"></div>
+  </section>
+  <p id="issue-error" class="notice" role="status" hidden></p>
 </main>
-<nav aria-label="分頁"><a id="nav-board">看板</a><a id="nav-input">回報數字</a></nav>
+<nav aria-label="分頁"><a id="nav-board">看板<span id="issue-badge" class="count-badge" hidden></span></a><a id="nav-input">回報數字</a><a id="nav-report">主管回報</a></nav>
 <dialog id="qr-dialog" aria-labelledby="qr-title">
   <div class="dialog-head"><h2 id="qr-title">分享 QR Code</h2><button id="close-qr" type="button">關閉</button></div>
-  <div class="qr-tabs"><button id="qr-board" type="button">看板本身</button><button id="qr-input" type="button">回報數字</button></div>
+  <div class="qr-tabs"><button id="qr-board" type="button">看板本身</button><button id="qr-input" type="button">回報數字</button><button id="qr-report" type="button">主管回報</button></div>
   <div id="qr-image"></div><p id="qr-url" class="hint"></p><p id="qr-hint" class="hint"></p>
+</dialog>
+<dialog id="decision-dialog" aria-labelledby="decision-title">
+  <div class="dialog-head"><h2 id="decision-title"></h2><button id="decision-close" type="button">關閉</button></div>
+  <form id="decision-form">
+    <label>裁示補充（選填）<textarea id="decision-note" maxlength="2000"></textarea></label>
+    <button id="decision-submit" type="submit">送出裁示</button>
+    <p id="decision-status" role="status"></p>
+  </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" async></script>
 <script>
@@ -75,6 +104,21 @@ let refreshing = false;
 let queuedRefresh = false;
 let upgrading = false;
 let storageAvailable = true;
+const ISSUE_VIEWS = ['board', 'input', 'report'];
+const DECISIONS = ['同意', '不同意', '再談'];
+const PENDING = '待裁示';
+const DECIDED = '已裁示';
+const issueStorageKey = storageKey + ':issues';
+const sentIssueKey = issueStorageKey + ':sent';
+const issueMemory = new Map();
+let issueStorageAvailable = true;
+let issues = [];
+let myIssues = [];
+let pendingCount = 0;
+let issueRequest = 0;
+let issueRefreshing = false;
+let issueRefreshQueued = false;
+let selectedDecision = null;
 
 function dayAt(offset = 0, now = new Date()) {
   const day = new Date(now);
@@ -93,10 +137,10 @@ function status(metric, value) {
   return ['yellow', '黃燈'];
 }
 const mode = () => online ? (config ? 'cloud' : 'web') : 'local';
-function viewUrl(input) {
+function viewUrl(view) {
   const url = new URL(location.href);
-  url.search = input ? '?view=input' : '';
-  url.hash = input && !addressable ? 'input' : '';
+  url.search = view === 'board' ? '' : '?view=' + view;
+  url.hash = addressable ? '' : view;
   return url.href;
 }
 function localRead() {
@@ -123,8 +167,8 @@ async function loadConfig() {
     return response.ok ? await response.text() : '';
   } catch { return ''; }
 }
-function api(query, options = {}) {
-  return fetch(config.supabaseUrl.replace(/\/$/, '') + '/rest/v1/readings' + query, {
+function api(query, options = {}, table = 'readings') {
+  return fetch(config.supabaseUrl.replace(/\/$/, '') + '/rest/v1/' + table + query, {
     ...options,
     headers: {apikey:config.supabaseKey, 'Content-Type':'application/json', ...options.headers}
   });
@@ -163,7 +207,7 @@ function render(now = new Date()) {
     const source = row ? escapeHtml(row.reporter) + ' · ' + new Date(row.created_at).toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit', hour12:false}) + ' 回報' : '今天還沒有人回報（顯示範例數字）';
     return `<article><h3>${metric.name}</h3><div class="measure"><span class="value">${value}<small>${metric.unit}</small></span><span class="pill ${color}">${label}</span></div><p class="meta">${source}</p><p class="meta">目標 ${metric.target}% · ${metric.higher ? '低於' : '高於'} ${metric.red}% 紅燈</p><p class="meta">比昨天 ${delta > 0 ? '+' : ''}${delta} 個百分點</p>${chart(metric, days)}</article>`;
   }).join('');
-  byId('summary').textContent = '今天有 ' + redCount + ' 個紅燈';
+  byId('summary').textContent = '今天有 ' + redCount + ' 個紅燈，' + pendingCount + ' 件待你裁示';
 }
 function stamp() {
   byId('updated').textContent = '更新 ' + new Date().toLocaleString('zh-TW',{hour12:false}) + ' · 第 ' + APP_VERSION + ' 版';
@@ -211,19 +255,18 @@ async function submitReport(event) {
   } catch { message.textContent = '回報失敗，請稍後再試。'; }
   finally { byId('submit').disabled = false; }
 }
-function showQr(input) {
-  byId('qr-board').setAttribute('aria-pressed', String(!input));
-  byId('qr-input').setAttribute('aria-pressed', String(input));
+function showQr(view) {
+  for (const tab of ISSUE_VIEWS) byId('qr-' + tab).setAttribute('aria-pressed', String(view === tab));
   const image = byId('qr-image');
   image.replaceChildren();
-  byId('qr-url').textContent = addressable ? viewUrl(input) : '';
+  byId('qr-url').textContent = addressable ? viewUrl(view) : '';
   byId('qr-hint').textContent = addressable ? modes[mode()][2] : '請用電腦的瀏覽器打開 index.html 再按 QR';
   if (!addressable) return;
   try {
     const code = qrcode(0, 'M');
-    code.addData(viewUrl(input));
+    code.addData(viewUrl(view));
     code.make();
-    image.innerHTML = code.createImgTag(5, 20, input ? '回報數字 QR Code' : '看板本身 QR Code');
+    image.innerHTML = code.createImgTag(5, 20, byId('qr-' + view).textContent + ' QR Code');
   } catch { image.textContent = 'QR Code 載入失敗，請確認網路連線後再試。'; }
 }
 async function checkVersion() {
@@ -244,19 +287,193 @@ async function checkVersion() {
   destination.searchParams.set('v', version && version !== APP_VERSION ? version : APP_VERSION + '-' + Date.now().toString(36));
   setTimeout(() => location.replace(destination.href), 3000);
 }
+
+function readIssueStorage(key) {
+  if (issueStorageAvailable) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || '[]');
+      issueMemory.set(key, Array.isArray(saved) ? saved : []);
+    } catch { issueStorageAvailable = false; }
+  }
+  return issueMemory.get(key) || [];
+}
+function writeIssueStorage(key, rows) {
+  issueMemory.set(key, rows);
+  if (issueStorageAvailable) {
+    try { localStorage.setItem(key, JSON.stringify(rows)); }
+    catch { issueStorageAvailable = false; }
+  }
+}
+async function issueApi(params, options) {
+  const query = new URLSearchParams(params);
+  const response = await api(query.size ? '?' + query : '', options, 'issues');
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response;
+}
+function sortIssues(rows) {
+  return [...rows].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+}
+function issueCard(row, allowDecision = false) {
+  const fields = [
+    ['回報人', row.reporter], ['發生什麼事', row.what], ['影響多大', row.impact],
+    ['要董事長決定什麼', row.ask], ['需要答案的日期', row.due]
+  ];
+  if (row.status === DECIDED) {
+    fields.push(['裁示', row.decision], ['裁示補充', row.decision_note]);
+    if (row.decided_at) fields.push(['裁示時間', new Date(row.decided_at).toLocaleString('zh-TW', {hour12:false})]);
+  } else {
+    fields.push(['狀態', allowDecision ? PENDING : '等待裁示中⋯']);
+  }
+  const details = fields.filter(([, value]) => value).map(([label, value]) =>
+    '<dt>' + label + '</dt><dd>' + escapeHtml(value) + '</dd>').join('');
+  const buttons = allowDecision ? '<div class="decision-actions">' + DECISIONS.map(decision =>
+    '<button type="button" data-issue="' + escapeHtml(row.id) + '" data-decision="' + decision + '">' + decision + '</button>').join('') + '</div>' : '';
+  return '<article><h3>' + escapeHtml(row.title) + '</h3><dl class="issue-details">' + details + '</dl>' + buttons + '</article>';
+}
+function renderIssues() {
+  const pending = issues.filter(row => row.status === PENDING);
+  const decided = issues.filter(row => row.status === DECIDED);
+  byId('pending-issues').innerHTML = pending.map(row => issueCard(row, true)).join('') || '<p class="hint">目前沒有待裁示的事。</p>';
+  byId('recent-decisions').innerHTML = decided.map(row => issueCard(row)).join('') || '<p class="hint">目前沒有裁示紀錄。</p>';
+  byId('my-issues').innerHTML = myIssues.map(row => issueCard(row)).join('') || '<p class="hint">這台裝置還沒有回報紀錄。</p>';
+  const badge = byId('issue-badge');
+  badge.hidden = pendingCount === 0;
+  badge.textContent = pendingCount;
+  badge.setAttribute('aria-label', pendingCount + ' 件待裁示');
+  render();
+}
+async function refreshIssues() {
+  if (issueRefreshing) { issueRefreshQueued = true; return; }
+  issueRefreshing = true;
+  const request = ++issueRequest;
+  const error = byId('issue-error');
+  try {
+    const sent = new Set(readIssueStorage(sentIssueKey).map(String));
+    let recent;
+    let mine;
+    let count;
+    if (config) {
+      const board = 'eq.' + BOARD;
+      const [response, countResponse] = await Promise.all([
+        issueApi({select:'*', board, order:'created_at.desc', limit:'30'}, {cache:'no-store'}),
+        issueApi({select:'id', board, status:'eq.' + PENDING, limit:'1'}, {method:'HEAD', cache:'no-store', headers:{Prefer:'count=exact'}}).catch(() => null)
+      ]);
+      recent = await response.json();
+      const total = countResponse?.headers.get('Content-Range')?.split('/').pop();
+      count = /^d+$/.test(total || '') ? Number(total) : recent.filter(row => row.status === PENDING).length;
+      mine = recent.filter(row => sent.delete(String(row.id)));
+      const missing = [...sent].filter(id => /^[a-zA-Z0-9_-]+$/.test(id));
+      const batches = [];
+      for (let i = 0; i < missing.length; i += 50) {
+        batches.push(issueApi({select:'*', board, id:'in.(' + missing.slice(i,i+50).join(',') + ')'}, {cache:'no-store'}).then(res => res.json()));
+      }
+      mine.push(...(await Promise.all(batches)).flat());
+    } else {
+      const all = sortIssues(readIssueStorage(issueStorageKey));
+      recent = all.slice(0, 30);
+      mine = all.filter(row => sent.has(String(row.id)));
+      count = all.filter(row => row.status === PENDING).length;
+    }
+    if (request !== issueRequest) return;
+    issues = recent;
+    myIssues = sortIssues(mine);
+    pendingCount = count;
+    error.hidden = true;
+    renderIssues();
+  } catch {
+    if (request !== issueRequest) return;
+    error.textContent = '讀取主管回報失敗，稍後會再試。';
+    error.hidden = false;
+  } finally {
+    issueRefreshing = false;
+    if (issueRefreshQueued) { issueRefreshQueued = false; void refreshIssues(); }
+  }
+}
+async function submitIssue(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = new FormData(form);
+  const row = {board:BOARD, status:PENDING};
+  for (const field of ['reporter', 'title', 'what', 'impact', 'ask', 'due']) row[field] = String(values.get(field) || '').trim();
+  const message = byId('issue-report-status');
+  if (Object.values(row).some(value => !value)) {
+    message.textContent = '請填寫所有欄位。';
+    return;
+  }
+  const button = byId('issue-submit');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    let id;
+    if (config) {
+      const response = await issueApi({}, {method:'POST', headers:{Prefer:'return=representation'}, body:JSON.stringify(row)});
+      const [saved] = await response.json();
+      id = saved?.id;
+      if (id == null) {
+        message.textContent = '已送出回報，但未取得回報編號。請在看板確認。';
+        form.reset();
+        await refreshIssues();
+        return;
+      }
+    } else {
+      id = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
+      writeIssueStorage(issueStorageKey, [...readIssueStorage(issueStorageKey), {...row, id, created_at:new Date().toISOString()}]);
+    }
+    writeIssueStorage(sentIssueKey, [...readIssueStorage(sentIssueKey), String(id)]);
+    message.textContent = config
+      ? (issueStorageAvailable ? '回報已送出。' : '回報已送出，這個頁面會暫時記住回報紀錄。')
+      : (issueStorageAvailable ? '回報已存在這台裝置。' : '回報已暫存在這個頁面。');
+    form.reset();
+    issueRequest++;
+    await refreshIssues();
+  } catch { message.textContent = '送出主管回報失敗，請稍後再試。'; }
+  finally { button.disabled = false; }
+}
+function openDecision(event) {
+  const button = event.target.closest('button[data-issue]');
+  if (!button) return;
+  const row = issues.find(issue => String(issue.id) === button.dataset.issue && issue.status === PENDING);
+  if (!row || !DECISIONS.includes(button.dataset.decision)) return;
+  selectedDecision = {id:row.id, decision:button.dataset.decision};
+  byId('decision-title').textContent = selectedDecision.decision + '｜' + row.title;
+  byId('decision-note').value = '';
+  byId('decision-status').textContent = '';
+  byId('decision-dialog').showModal();
+}
+async function submitDecision(event) {
+  event.preventDefault();
+  const button = byId('decision-submit');
+  if (!selectedDecision || button.disabled) return;
+  const {id, decision} = selectedDecision;
+  const patch = {status:DECIDED, decision, decision_note:byId('decision-note').value.trim(), decided_at:new Date().toISOString()};
+  button.disabled = true;
+  try {
+    if (config) {
+      await issueApi({id:'eq.' + id, board:'eq.' + BOARD}, {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify(patch)});
+    } else {
+      const rows = readIssueStorage(issueStorageKey);
+      writeIssueStorage(issueStorageKey, rows.map(row => row.id === id && row.status === PENDING ? {...row, ...patch} : row));
+    }
+    byId('decision-dialog').close();
+    issueRequest++;
+    await refreshIssues();
+  } catch { byId('decision-status').textContent = '送出裁示失敗，請稍後再試。'; }
+  finally { button.disabled = false; }
+}
+
 function showView() {
-  const input = new URLSearchParams(location.search).get('view') === 'input' || (!addressable && location.hash === '#input');
-  byId('dashboard').hidden = input;
-  byId('input-view').hidden = !input;
-  byId('nav-board').removeAttribute('aria-current');
-  byId('nav-input').removeAttribute('aria-current');
-  byId(input ? 'nav-input' : 'nav-board').setAttribute('aria-current','page');
+  const requested = addressable ? new URLSearchParams(location.search).get('view') : location.hash.slice(1);
+  const view = ISSUE_VIEWS.includes(requested) ? requested : 'board';
+  byId('dashboard').hidden = view !== 'board';
+  byId('input-view').hidden = view !== 'input';
+  byId('report-view').hidden = view !== 'report';
+  for (const tab of ISSUE_VIEWS) byId('nav-' + tab).removeAttribute('aria-current');
+  byId('nav-' + view).setAttribute('aria-current','page');
 }
 async function start() {
   document.title = COMPANY + '｜經營看板';
   byId('title').textContent = document.title;
-  byId('nav-board').href = addressable ? viewUrl(false) : '#board';
-  byId('nav-input').href = addressable ? viewUrl(true) : '#input';
+  for (const view of ISSUE_VIEWS) byId('nav-' + view).href = addressable ? viewUrl(view) : '#' + view;
   window.addEventListener('hashchange', showView);
   showView();
   byId('metric').innerHTML = METRICS.map(metric => `<option value="${metric.id}">${metric.name}</option>`).join('');
@@ -278,14 +495,18 @@ async function start() {
   byId('mode-copy').textContent = copy;
   byId('storage-copy').textContent = config ? '數字會存進大家共用的雲端資料庫。' : '數字會存在這台裝置。';
   byId('report').addEventListener('submit', submitReport);
-  byId('open-qr').onclick = () => { showQr(false); byId('qr-dialog').showModal(); };
+  byId('open-qr').onclick = () => { showQr('board'); byId('qr-dialog').showModal(); };
   byId('close-qr').onclick = () => byId('qr-dialog').close();
-  byId('qr-board').onclick = () => showQr(false);
-  byId('qr-input').onclick = () => showQr(true);
+  for (const view of ISSUE_VIEWS) byId('qr-' + view).onclick = () => showQr(view);
+  byId('issue-form').addEventListener('submit', submitIssue);
+  byId('pending-issues').addEventListener('click', openDecision);
+  byId('decision-form').addEventListener('submit', submitDecision);
+  byId('decision-close').onclick = () => byId('decision-dialog').close();
   stamp();
   render();
   void refresh();
-  setInterval(refresh, 10000);
+  void refreshIssues();
+  setInterval(() => { void refresh(); void refreshIssues(); }, 10000);
   if (online) setInterval(checkVersion, 30000);
 }
 void start();
