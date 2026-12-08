@@ -3,511 +3,363 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#122448">
-<title>經營看板</title>
 <script>
-const COMPANY = 'ai trainer專案內容';
-const BOARD = 'aitrainer-board-r6k3';
-const METRICS = [
-  { id: 'm1', name: '平均成績', unit: '%', target: 90, red: 80, higher: true },
-  { id: 'm2', name: '總練習次數', unit: '%', target: 150, red: 100, higher: true },
-  { id: 'm3', name: '未通過數量', unit: '%', target: 80, red: 70, higher: true }
-];
-const APP_VERSION = "2";
-</script>
-<link rel="manifest" href="./manifest.json">
-<link rel="icon" href="./icon.svg">
-<style>
-:root{font-family:system-ui,sans-serif;color:#142344;background:#edf2f8;font-size:16px}
-*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #548bff;outline-offset:3px}
-header{background:#122448;color:white;padding:22px max(18px,calc((100% - 680px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
-h1{font-size:clamp(19px,5vw,27px);margin:0 0 5px}header small{color:#c8d7f2}
-button,.button{background:#234da2;color:white;border:0;border-radius:10px;padding:12px 16px;font-weight:700}header button{background:#ffffff24}
-main{max-width:716px;margin:auto;padding:16px 16px calc(95px + env(safe-area-inset-bottom))}.mode,article,form,dialog{background:white;border-radius:17px;padding:17px;box-shadow:0 4px 20px #152c4a10}.mode{background:#dce8ff}.mode p{margin:5px 0 0;line-height:1.5}
-h2{font-size:20px;margin:19px 0 12px}article{margin-bottom:12px}h3{margin:0;font-size:18px}.measure{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:5px 0}.value{font-size:42px;font-weight:800;letter-spacing:-.045em}.value small{font-size:22px;margin-left:3px}
-.pill{padding:6px 10px;border-radius:20px;font-weight:750;white-space:nowrap}.red{color:#961c31;background:#ffdee3}.yellow{color:#704800;background:#fff0ba}.green{color:#086045;background:#d4f5e8}
-.meta,.hint{font-size:14px;color:#435474;line-height:1.6;margin:4px 0;overflow-wrap:anywhere}.trend{margin:10px 0 0}.trend svg{display:block;width:100%;height:82px;background:#f4f7fb;border-radius:10px}.trend figcaption{display:flex;justify-content:space-between;gap:5px;font-size:12px;color:#435474;padding-top:4px}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:white;padding:8px 14px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #152c4a12}nav a{width:min(48%,342px);text-align:center;padding:12px;color:#29416c;text-decoration:none;border-radius:10px;font-weight:700}nav a[aria-current]{background:#e4edff;color:#183e91}
-label{display:block;margin:0 0 14px;font-weight:700}input,select{display:block;width:100%;padding:11px;border:1px solid #a4b3ca;border-radius:8px;margin-top:5px;background:white;color:#142344}form button{width:100%}dialog{border:0;width:min(calc(100% - 24px),410px);color:inherit}dialog::backdrop{background:#1123499c}.dialog-head{display:flex;align-items:center;justify-content:space-between}.dialog-head h2{margin:0}.qr-tabs{display:flex;gap:8px;margin:16px 0}.qr-tabs button[aria-pressed=false]{color:#234da2;background:#e4edff}#qr-image{text-align:center}#qr-image img{max-width:100%;height:auto}.notice{color:#961c31;font-weight:700}
-textarea{font:inherit;display:block;width:100%;min-height:76px;resize:vertical;padding:11px;border:1px solid #a4b3ca;border-radius:8px;margin-top:5px;color:#142344}
-nav a{width:min(33.33%,228px);padding-inline:4px}.count-badge{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 4px;margin-left:4px;background:#a81f35;color:white;border-radius:50%;font-size:12px}.count-badge[hidden]{display:none}
-.qr-tabs{flex-wrap:wrap}.issue-details{margin:10px 0;overflow-wrap:anywhere}.issue-details dt{font-weight:700;margin-top:7px}.issue-details dd{margin:2px 0 0;white-space:pre-wrap}.decision-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.decision-actions button{flex:1;padding-inline:9px}
-</style>
-</head>
-<body>
-<header><div><h1 id="title"></h1><small id="updated"></small></div><button id="open-qr" type="button">QR</button></header>
-<main>
-  <aside class="mode"><strong id="mode-title"></strong><p id="mode-copy"></p></aside>
-  <p id="upgrade" class="notice" role="status" hidden>有新版，3 秒後自動更新</p>
-  <p id="error" class="notice" role="status" hidden></p>
-  <section id="dashboard"><h2 id="summary"></h2><div id="cards"></div>
-    <h2>待裁示</h2><div id="pending-issues"></div>
-    <h2>最近裁示</h2><div id="recent-decisions"></div>
-  </section>
-  <section id="input-view" hidden>
-    <h2>回報數字</h2>
-    <form id="report">
-      <label>選擇數字<select id="metric" required></select></label>
-      <label>今天的數值（%）<input id="value" type="number" step="any" inputmode="decimal" required></label>
-      <label>你的名字<input id="reporter" maxlength="80" required></label>
-      <button id="submit" type="submit">送出</button>
-      <p id="storage-copy" class="hint"></p>
-      <p id="report-status" role="status"></p>
-    </form>
-  </section>
-  <section id="report-view" hidden>
-    <h2>主管回報</h2>
-    <form id="issue-form">
-      <label>回報人<input name="reporter" maxlength="80" required></label>
-      <label>一句話主旨<input name="title" maxlength="150" required></label>
-      <label>發生什麼事<textarea name="what" maxlength="2000" required></textarea></label>
-      <label>影響多大<textarea name="impact" maxlength="2000" required></textarea></label>
-      <label>要董事長決定什麼<textarea name="ask" maxlength="2000" required></textarea></label>
-      <label>什麼時候要答案<input name="due" type="date" required></label>
-      <button id="issue-submit" type="submit">送出主管回報</button>
-      <p id="issue-report-status" role="status"></p>
-    </form>
-    <h2>我回報過的事</h2><div id="my-issues"></div>
-  </section>
-  <p id="issue-error" class="notice" role="status" hidden></p>
-</main>
-<nav aria-label="分頁"><a id="nav-board">看板<span id="issue-badge" class="count-badge" hidden></span></a><a id="nav-input">回報數字</a><a id="nav-report">主管回報</a></nav>
-<dialog id="qr-dialog" aria-labelledby="qr-title">
-  <div class="dialog-head"><h2 id="qr-title">分享 QR Code</h2><button id="close-qr" type="button">關閉</button></div>
-  <div class="qr-tabs"><button id="qr-board" type="button">看板本身</button><button id="qr-input" type="button">回報數字</button><button id="qr-report" type="button">主管回報</button></div>
-  <div id="qr-image"></div><p id="qr-url" class="hint"></p><p id="qr-hint" class="hint"></p>
-</dialog>
-<dialog id="decision-dialog" aria-labelledby="decision-title">
-  <div class="dialog-head"><h2 id="decision-title"></h2><button id="decision-close" type="button">關閉</button></div>
-  <form id="decision-form">
-    <label>裁示補充（選填）<textarea id="decision-note" maxlength="2000"></textarea></label>
-    <button id="decision-submit" type="submit">送出裁示</button>
-    <p id="decision-status" role="status"></p>
-  </form>
-</dialog>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" async></script>
-<script>
-const byId = id => document.getElementById(id);
-const modes = {
-  local: ['💻 本機檔案','只在這台電腦。別人、你的手機都打不開。','這是你電腦裡的檔案位置，手機掃了打不開。要放上網才行。'],
-  web: ['🌐 已放上網','大家都打得開；但回報的數字只存在『那一支手機』，別人看不到。','大家都打得開；但現在回報的數字只存在對方的手機，你的看板看不到。'],
-  cloud: ['🔄 已接雲端資料庫','大家的回報都存進同一個資料庫，10 秒內同步。','回報會存進雲端資料庫，你的看板 10 秒內更新。']
-};
-const online = ['http:', 'https:'].includes(location.protocol);
-const addressable = online || location.protocol === 'file:';
-const storageKey = 'board:' + BOARD;
-let memory = [];
-let config = null;
-let initialConfig = '';
-let readings = [];
-let refreshing = false;
-let queuedRefresh = false;
-let upgrading = false;
-let storageAvailable = true;
-const ISSUE_VIEWS = ['board', 'input', 'report'];
-const DECISIONS = ['同意', '不同意', '再談'];
-const PENDING = '待裁示';
-const DECIDED = '已裁示';
-const issueStorageKey = storageKey + ':issues';
-const sentIssueKey = issueStorageKey + ':sent';
-const issueMemory = new Map();
-let issueStorageAvailable = true;
-let issues = [];
-let myIssues = [];
-let pendingCount = 0;
-let issueRequest = 0;
-let issueRefreshing = false;
-let issueRefreshQueued = false;
-let selectedDecision = null;
-
-function dayAt(offset = 0, now = new Date()) {
-  const day = new Date(now);
-  day.setDate(day.getDate() + offset);
-  return [day.getFullYear(), day.getMonth()+1, day.getDate()]
-    .map(part => String(part).padStart(2,'0')).join('-');
-}
-function example(metric, day, index) {
-  const days = Date.parse(day + 'T00:00:00Z') / 86400000;
-  const offset = Math.abs(metric.target - metric.red) * (0.35 + 0.45 * Math.sin(days * 1.7 + index * 2.1));
-  return Math.round((metric.target + (metric.higher ? -offset : offset)) * 10) / 10;
-}
-function status(metric, value) {
-  if (metric.higher ? value < metric.red : value > metric.red) return ['red', '紅燈'];
-  if (metric.higher ? value >= metric.target : value <= metric.target) return ['green', '綠燈'];
-  return ['yellow', '黃燈'];
-}
-const mode = () => online ? (config ? 'cloud' : 'web') : 'local';
-function viewUrl(view) {
-  const url = new URL(location.href);
-  url.search = view === 'board' ? '' : '?view=' + view;
-  url.hash = addressable ? '' : view;
-  return url.href;
-}
-function localRead() {
-  if (!storageAvailable) return memory;
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
-    memory = Array.isArray(saved) ? saved : [];
-  } catch {
-    storageAvailable = false;
-  }
-  return memory;
-}
-function localWrite(row) {
-  memory = [...localRead(), row].filter(item => item.day >= dayAt(-13));
-  if (storageAvailable) {
-    try { localStorage.setItem(storageKey, JSON.stringify(memory)); }
-    catch { storageAvailable = false; }
-  }
-}
-async function loadConfig() {
+const APP_VERSION = "3";
+const online = location.protocol === 'https:' || location.protocol === 'http:';
+async function readConfig() {
   if (!online) return '';
   try {
     const response = await fetch('config.json?t=' + Date.now(), {cache:'no-store'});
-    return response.ok ? await response.text() : '';
-  } catch { return ''; }
+    if (response.status === 404) return '';
+    if (!response.ok) return null;
+    return await response.text();
+  } catch { return null; }
 }
-function api(query, options = {}, table = 'readings') {
-  return fetch(config.supabaseUrl.replace(/\/$/, '') + '/rest/v1/' + table + query, {
-    ...options,
-    headers: {apikey:config.supabaseKey, 'Content-Type':'application/json', ...options.headers}
-  });
-}
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
-  })[char]);
-}
-function chart(metric, days) {
-  const numbers = days.map(day => day.value);
-  const low = Math.min(...numbers, metric.red, metric.target);
-  const high = Math.max(...numbers, metric.red, metric.target);
-  const y = value => 66 - 56 * (value - low) / (high - low || 1);
-  const points = numbers.map((value, index) => (8 + 284 * index / 13) + ',' + y(value)).join(' ');
-  return `<figure class="trend"><svg viewBox="0 0 300 76" preserveAspectRatio="none" role="img" aria-label="${metric.name}最近 14 天走勢">
-    <line x1="0" x2="300" y1="${y(metric.target)}" y2="${y(metric.target)}" stroke="#158361" stroke-dasharray="5 4"/>
-    <line x1="0" x2="300" y1="${y(metric.red)}" y2="${y(metric.red)}" stroke="#c33550" stroke-dasharray="5 4"/>
-    <polyline points="${points}" fill="none" stroke="#285bc2" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
-    </svg><figcaption><span>${days[0].date.slice(5)}</span><span>綠虛線 目標 · 紅虛線 紅燈線</span><span>${days[13].date.slice(5)}</span></figcaption></figure>`;
-}
-function render(now = new Date()) {
-  const latest = new Map();
-  for (const row of readings) latest.set(row.metric + ':' + row.day, row);
-  let redCount = 0;
-  byId('cards').innerHTML = METRICS.map((metric, index) => {
-    const days = Array.from({length:14}, (_, i) => {
-      const date = dayAt(i-13, now);
-      const row = latest.get(metric.id + ':' + date);
-      return {date, row, value: row ? Number(row.value) : example(metric, date, index)};
-    });
-    const {row, value} = days[13];
-    const [color, label] = status(metric, value);
-    redCount += Number(color === 'red');
-    const delta = Math.round((value - days[12].value) * 10) / 10;
-    const source = row ? escapeHtml(row.reporter) + ' · ' + new Date(row.created_at).toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit', hour12:false}) + ' 回報' : '今天還沒有人回報（顯示範例數字）';
-    return `<article><h3>${metric.name}</h3><div class="measure"><span class="value">${value}<small>${metric.unit}</small></span><span class="pill ${color}">${label}</span></div><p class="meta">${source}</p><p class="meta">目標 ${metric.target}% · ${metric.higher ? '低於' : '高於'} ${metric.red}% 紅燈</p><p class="meta">比昨天 ${delta > 0 ? '+' : ''}${delta} 個百分點</p>${chart(metric, days)}</article>`;
-  }).join('');
-  byId('summary').textContent = '今天有 ' + redCount + ' 個紅燈，' + pendingCount + ' 件待你裁示';
-}
-function stamp() {
-  byId('updated').textContent = '更新 ' + new Date().toLocaleString('zh-TW',{hour12:false}) + ' · 第 ' + APP_VERSION + ' 版';
-}
-async function refresh() {
-  if (refreshing) { queuedRefresh = true; return; }
-  refreshing = true;
-  try {
-    if (config) {
-      const query = new URLSearchParams({select:'metric,value,reporter,day,created_at',board:'eq.'+BOARD,day:'gte.'+dayAt(-13),order:'created_at'});
-      const response = await api('?' + query, {cache:'no-store'});
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      readings = await response.json();
-    } else readings = localRead();
-    byId('error').hidden = true;
-    stamp();
-  } catch {
-    byId('error').textContent = '讀取失敗，將在下次重新讀取時再試。';
-    byId('error').hidden = false;
-  } finally {
-    render();
-    refreshing = false;
-    if (queuedRefresh) { queuedRefresh = false; void refresh(); }
-  }
-}
-async function submitReport(event) {
-  event.preventDefault();
-  const reporter = byId('reporter').value.trim();
-  const value = byId('value').valueAsNumber;
-  const message = byId('report-status');
-  if (!reporter || !Number.isFinite(value)) { message.textContent = '請輸入有效數值並填寫名字。'; return; }
-  const row = {board:BOARD, metric:byId('metric').value, value, reporter, day:dayAt()};
-  byId('submit').disabled = true;
-  try {
-    if (config) {
-      const response = await api('', {method:'POST', headers:{Prefer:'return=minimal'}, body:JSON.stringify(row)});
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      message.textContent = '已存進雲端資料庫';
-    } else {
-      localWrite({...row, created_at:new Date().toISOString()});
-      message.textContent = storageAvailable ? '已存在這支手機（還沒接雲端）' : '已暫存在這個頁面（關閉後會消失）';
-    }
-    byId('value').value = '';
-    await refresh();
-  } catch { message.textContent = '回報失敗，請稍後再試。'; }
-  finally { byId('submit').disabled = false; }
-}
-function showQr(view) {
-  for (const tab of ISSUE_VIEWS) byId('qr-' + tab).setAttribute('aria-pressed', String(view === tab));
-  const image = byId('qr-image');
-  image.replaceChildren();
-  byId('qr-url').textContent = addressable ? viewUrl(view) : '';
-  byId('qr-hint').textContent = addressable ? modes[mode()][2] : '請用電腦的瀏覽器打開 index.html 再按 QR';
-  if (!addressable) return;
-  try {
-    const code = qrcode(0, 'M');
-    code.addData(viewUrl(view));
-    code.make();
-    image.innerHTML = code.createImgTag(5, 20, byId('qr-' + view).textContent + ' QR Code');
-  } catch { image.textContent = 'QR Code 載入失敗，請確認網路連線後再試。'; }
-}
-async function checkVersion() {
-  if (upgrading) return;
-  const url = new URL('index.html', location.href);
-  url.searchParams.set('vcheck', Date.now());
-  const [version, nextConfig] = await Promise.all([
-    fetch(url, {cache:'no-store'}).then(async response => {
-      if (!response.ok) return null;
-      return (await response.text()).match(/const APP_VERSION = "([^"]+)"/)?.[1];
-    }).catch(() => null),
-    loadConfig()
-  ]);
-  if ((!version || version === APP_VERSION) && nextConfig === initialConfig) return;
-  upgrading = true;
-  byId('upgrade').hidden = false;
-  const destination = new URL(location.href);
-  destination.searchParams.set('v', version && version !== APP_VERSION ? version : APP_VERSION + '-' + Date.now().toString(36));
-  setTimeout(() => location.replace(destination.href), 3000);
-}
-
-function readIssueStorage(key) {
-  if (issueStorageAvailable) {
+const initialConfig = readConfig();
+if (online) (() => {
+  let busy = false;
+  let upgrading = false;
+  let baseline;
+  async function checkVersion() {
+    if (busy || upgrading) return;
+    busy = true;
     try {
-      const saved = JSON.parse(localStorage.getItem(key) || '[]');
-      issueMemory.set(key, Array.isArray(saved) ? saved : []);
-    } catch { issueStorageAvailable = false; }
-  }
-  return issueMemory.get(key) || [];
-}
-function writeIssueStorage(key, rows) {
-  issueMemory.set(key, rows);
-  if (issueStorageAvailable) {
-    try { localStorage.setItem(key, JSON.stringify(rows)); }
-    catch { issueStorageAvailable = false; }
-  }
-}
-async function issueApi(params, options) {
-  const query = new URLSearchParams(params);
-  const response = await api(query.size ? '?' + query : '', options, 'issues');
-  if (!response.ok) throw new Error('HTTP ' + response.status);
-  return response;
-}
-function sortIssues(rows) {
-  return [...rows].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-}
-function issueCard(row, allowDecision = false) {
-  const fields = [
-    ['回報人', row.reporter], ['發生什麼事', row.what], ['影響多大', row.impact],
-    ['要董事長決定什麼', row.ask], ['需要答案的日期', row.due]
-  ];
-  if (row.status === DECIDED) {
-    fields.push(['裁示', row.decision], ['裁示補充', row.decision_note]);
-    if (row.decided_at) fields.push(['裁示時間', new Date(row.decided_at).toLocaleString('zh-TW', {hour12:false})]);
-  } else {
-    fields.push(['狀態', allowDecision ? PENDING : '等待裁示中⋯']);
-  }
-  const details = fields.filter(([, value]) => value).map(([label, value]) =>
-    '<dt>' + label + '</dt><dd>' + escapeHtml(value) + '</dd>').join('');
-  const buttons = allowDecision ? '<div class="decision-actions">' + DECISIONS.map(decision =>
-    '<button type="button" data-issue="' + escapeHtml(row.id) + '" data-decision="' + decision + '">' + decision + '</button>').join('') + '</div>' : '';
-  return '<article><h3>' + escapeHtml(row.title) + '</h3><dl class="issue-details">' + details + '</dl>' + buttons + '</article>';
-}
-function renderIssues() {
-  const pending = issues.filter(row => row.status === PENDING);
-  const decided = issues.filter(row => row.status === DECIDED);
-  byId('pending-issues').innerHTML = pending.map(row => issueCard(row, true)).join('') || '<p class="hint">目前沒有待裁示的事。</p>';
-  byId('recent-decisions').innerHTML = decided.map(row => issueCard(row)).join('') || '<p class="hint">目前沒有裁示紀錄。</p>';
-  byId('my-issues').innerHTML = myIssues.map(row => issueCard(row)).join('') || '<p class="hint">這台裝置還沒有回報紀錄。</p>';
-  const badge = byId('issue-badge');
-  badge.hidden = pendingCount === 0;
-  badge.textContent = pendingCount;
-  badge.setAttribute('aria-label', pendingCount + ' 件待裁示');
-  render();
-}
-async function refreshIssues() {
-  if (issueRefreshing) { issueRefreshQueued = true; return; }
-  issueRefreshing = true;
-  const request = ++issueRequest;
-  const error = byId('issue-error');
-  try {
-    const sent = new Set(readIssueStorage(sentIssueKey).map(String));
-    let recent;
-    let mine;
-    let count;
-    if (config) {
-      const board = 'eq.' + BOARD;
-      const [response, countResponse] = await Promise.all([
-        issueApi({select:'*', board, order:'created_at.desc', limit:'30'}, {cache:'no-store'}),
-        issueApi({select:'id', board, status:'eq.' + PENDING, limit:'1'}, {method:'HEAD', cache:'no-store', headers:{Prefer:'count=exact'}}).catch(() => null)
+      if (baseline === undefined) baseline = await initialConfig;
+      const index = new URL('index.html', location.href);
+      index.searchParams.set('vcheck', Date.now());
+      const [version, config] = await Promise.all([
+        fetch(index, {cache:'no-store'}).then(async response =>
+          response.ok ? (await response.text()).match(/const APP_VERSION = "([0-9]+)";/)?.[1] : null
+        ).catch(() => null),
+        readConfig()
       ]);
-      recent = await response.json();
-      const total = countResponse?.headers.get('Content-Range')?.split('/').pop();
-      count = /^d+$/.test(total || '') ? Number(total) : recent.filter(row => row.status === PENDING).length;
-      mine = recent.filter(row => sent.delete(String(row.id)));
-      const missing = [...sent].filter(id => /^[a-zA-Z0-9_-]+$/.test(id));
-      const batches = [];
-      for (let i = 0; i < missing.length; i += 50) {
-        batches.push(issueApi({select:'*', board, id:'in.(' + missing.slice(i,i+50).join(',') + ')'}, {cache:'no-store'}).then(res => res.json()));
-      }
-      mine.push(...(await Promise.all(batches)).flat());
-    } else {
-      const all = sortIssues(readIssueStorage(issueStorageKey));
-      recent = all.slice(0, 30);
-      mine = all.filter(row => sent.has(String(row.id)));
-      count = all.filter(row => row.status === PENDING).length;
-    }
-    if (request !== issueRequest) return;
-    issues = recent;
-    myIssues = sortIssues(mine);
-    pendingCount = count;
-    error.hidden = true;
-    renderIssues();
-  } catch {
-    if (request !== issueRequest) return;
-    error.textContent = '讀取主管回報失敗，稍後會再試。';
-    error.hidden = false;
-  } finally {
-    issueRefreshing = false;
-    if (issueRefreshQueued) { issueRefreshQueued = false; void refreshIssues(); }
+      if (baseline === null && config !== null) baseline = config;
+      const versionChanged = version && version !== APP_VERSION;
+      if (!versionChanged && (config === null || config === baseline)) return;
+      upgrading = true;
+      const notice = document.createElement('div');
+      notice.setAttribute('role','status');
+      notice.style.cssText = 'position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;background:#143b38;color:#fff;border-radius:12px;padding:14px;text-align:center;font:700 16px system-ui;box-shadow:0 4px 20px #0004';
+      notice.textContent = '有新版，3 秒後自動更新';
+      document.documentElement.append(notice);
+      const destination = new URL(location.href);
+      destination.searchParams.set('v', versionChanged ? version : APP_VERSION + '-' + Date.now().toString(36));
+      setTimeout(() => location.replace(destination.href), 3000);
+    } finally { busy = false; }
+  }
+  setInterval(checkVersion, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void checkVersion();
+  });
+})();
+</script>
+<title>每日工時</title>
+<meta name="theme-color" content="#143b38">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg">
+<style>
+:root{font:16px system-ui,sans-serif;color:#163833;background:#eef4ef;--dark:#143b38;--accent:#1e6655;--muted:#49615b;--line:#cbdad1}
+*{box-sizing:border-box}body{margin:0}header{background:var(--dark);color:#fff}header>div{max-width:640px;margin:auto;padding:clamp(24px,6vw,40px) 19px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(29px,8vw,42px);letter-spacing:.03em}header small{color:#c4e3d5;white-space:nowrap}
+main{max-width:640px;margin:auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+.mode,.hint{color:var(--muted);font-size:.88rem;line-height:1.55}.mode{margin-bottom:14px}
+.card,dialog{background:#fff;border:1px solid var(--line);border-radius:18px;padding:17px;box-shadow:0 4px 16px #1638330a}
+h2{font-size:1.28rem;margin:0 0 13px}h3{font-size:1.02rem;margin-bottom:4px}label{display:grid;gap:5px;font-weight:650}
+input,button{font:inherit}input{width:100%;min-width:0;min-height:45px;border:1px solid #99b2a5;background:#fff;border-radius:9px;padding:8px;color:inherit}
+input:focus-visible,button:focus-visible{outline:3px solid #61a38e;outline-offset:2px}button{cursor:pointer;min-height:44px;border:0;border-radius:10px;padding:9px 14px;background:var(--accent);color:white;font-weight:700}button:disabled{opacity:.5;cursor:wait}
+.secondary{background:#e4eee8;color:var(--dark)}.danger{background:#f8e8e6;color:#862b28}
+.fields{display:grid;gap:12px}.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.total{padding:13px 14px;background:#e4f1e9;border-radius:12px;margin:14px 0 10px}.total strong{display:block;font-size:clamp(25px,7vw,34px);line-height:1.2;margin:4px 0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.actions button{flex:1}.notice{margin-top:8px;min-height:1.4em;color:#7c2924;font-size:.9rem}.notice:empty{display:none}
+#entries{display:grid;gap:8px;margin-top:12px}.entry{padding:13px 14px}.entry-title{display:flex;justify-content:space-between;align-items:center;gap:8px}.entry h3{margin:0}.entry strong{white-space:nowrap}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:6px;background:white;border-top:1px solid var(--line);padding:8px 16px calc(8px + env(safe-area-inset-bottom))}
+nav button{width:min(50%,305px);background:white;color:var(--muted)}nav button[aria-current=page]{background:#e4f1e9;color:var(--dark)}
+dialog{width:min(390px,calc(100% - 30px));color:inherit}dialog::backdrop{background:#183a36a0}
+</style>
+</head>
+<body>
+<header><div><h1>每日工時</h1><small id="version"></small></div></header>
+<main>
+  <p class="mode" id="mode" role="status"></p>
+  <section id="calculate" class="card">
+    <h2 id="form-title">工時計算</h2>
+    <form id="work-form">
+      <div class="fields">
+        <label>工作日期<input id="work-date" type="date" required></label>
+        <div class="pair">
+          <label>上班時間<input id="start-time" type="time" step="60" required></label>
+          <label>下班時間<input id="end-time" type="time" step="60" required></label>
+        </div>
+        <label>休息分鐘<input id="break-time" type="number" min="0" max="1439" step="1" inputmode="numeric" value="0" required></label>
+      </div>
+      <div class="total" aria-live="polite"><span class="hint">淨工時</span><strong id="estimate">—</strong><p class="hint" id="estimate-detail">下班時間早於上班時間時，按隔天計算。</p></div>
+      <div class="actions"><button id="save" type="submit" disabled>儲存紀錄</button><button id="cancel" class="secondary" type="button" hidden>取消編輯</button></div>
+      <p id="form-message" class="notice" role="status"></p>
+    </form>
+  </section>
+  <section id="history" hidden>
+    <div class="card">
+      <h2>工時紀錄</h2>
+      <label>月份<input id="month" type="month" required></label>
+      <div class="total" aria-live="polite"><span class="hint">本月合計</span><strong id="month-total">—</strong><p id="month-count" class="hint"></p></div>
+      <p id="data-message" class="notice" role="status"></p>
+    </div>
+    <div id="entries"></div>
+  </section>
+</main>
+<nav aria-label="主要分頁"><button id="nav-calculate" type="button" aria-current="page">工時計算</button><button id="nav-history" type="button">工時紀錄</button></nav>
+<dialog id="remove-dialog" aria-labelledby="remove-title">
+  <h2 id="remove-title">移除這筆紀錄？</h2>
+  <p class="hint" id="remove-date"></p>
+  <div class="actions"><button id="keep" class="secondary" type="button">取消</button><button id="remove" class="danger" type="button">移除紀錄</button></div>
+  <p id="remove-message" class="notice" role="status"></p>
+</dialog>
+<script>
+'use strict';
+const BOARD = 'aitrainer-board-ufc1';
+const KIND = 'work_hours';
+const ACTIVE = '已完成';
+const REMOVED = '已刪除';
+const LIMIT = 200;
+const STORE = 'board:' + BOARD + ':' + KIND;
+const byId = id => document.getElementById(id);
+let records = [];
+let config = null;
+let storage = null;
+let ready = false;
+let saving = false;
+let editedId = null;
+let removeId = null;
+
+function localDate(now = new Date()) {
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map(value => String(value).padStart(2, '0')).join('-');
+}
+function minutesAt(time) {
+  if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)) return NaN;
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+function workTime(start, end, breakMinutes) {
+  const difference = minutesAt(end) - minutesAt(start);
+  const overnight = difference < 0;
+  const gross = difference + (overnight ? 1440 : 0);
+  if (!Number.isFinite(gross)) return {error:'請輸入上班及下班時間。'};
+  if (gross === 0) return {error:'上班和下班時間不能相同。'};
+  if (!Number.isInteger(breakMinutes) || breakMinutes < 0 || breakMinutes > gross) {
+    return {error:'請輸入整數的休息分鐘，且不得超過出勤時間。'};
+  }
+  return {gross, overnight, net:gross - breakMinutes};
+}
+function duration(minutes) {
+  return Math.floor(minutes / 60) + ' 小時 ' + minutes % 60 + ' 分';
+}
+function formData() {
+  return {
+    date:byId('work-date').value,
+    start:byId('start-time').value,
+    end:byId('end-time').value,
+    breakMinutes:byId('break-time').valueAsNumber
+  };
+}
+function estimate() {
+  const {start, end, breakMinutes} = formData();
+  const result = workTime(start, end, breakMinutes);
+  byId('estimate').textContent = result.error ? '—' : duration(result.net);
+  byId('estimate-detail').textContent = !start || !end
+    ? '下班時間早於上班時間時，按隔天計算。'
+    : result.error || (result.overnight ? '跨午夜 · ' : '') + '出勤 ' + duration(result.gross) + '，扣除休息 ' + breakMinutes + ' 分。';
+}
+function navigate(page) {
+  for (const id of ['calculate','history']) {
+    byId(id).hidden = id !== page;
+    byId('nav-' + id).removeAttribute('aria-current');
+  }
+  byId('nav-' + page).setAttribute('aria-current','page');
+  if (page === 'history') renderHistory();
+}
+function readLocal() {
+  const saved = JSON.parse(storage.getItem(STORE) || '[]');
+  if (!Array.isArray(saved)) throw new Error('Invalid saved records');
+  return saved;
+}
+async function recordsApi(parameters, options = {}) {
+  const search = new URLSearchParams(parameters).toString();
+  const response = await fetch(config.supabaseUrl.replace(/\/$/, '') + '/rest/v1/records' + (search ? '?' + search : ''), {
+    ...options,
+    cache:'no-store',
+    headers:{apikey:config.supabaseKey, 'Content-Type':'application/json', ...options.headers}
+  });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response.json();
+}
+async function getRecords() {
+  if (!config) return readLocal();
+  return recordsApi({select:'*', board:'eq.' + BOARD, kind:'eq.' + KIND, order:'created_at.desc', limit:String(LIMIT)});
+}
+async function saveRecord(id, data, status) {
+  const now = new Date().toISOString();
+  const patch = {data, status, updated_at:now};
+  const add = {board:BOARD, kind:KIND, data, status, reporter:'工時填寫者'};
+  const prefer = {Prefer:'return=representation'};
+  if (config) {
+    const rows = id === null
+      ? await recordsApi({}, {method:'POST', headers:prefer, body:JSON.stringify(add)})
+      : await recordsApi({id:'eq.' + id, board:'eq.' + BOARD}, {method:'PATCH', headers:prefer, body:JSON.stringify(patch)});
+    if (!rows[0]?.id && rows[0]?.id !== 0) throw new Error('Record missing in response');
+    return rows[0];
+  }
+  const saved = readLocal();
+  const previous = saved.find(row => row.id === id);
+  if (id !== null && !previous) throw new Error('Record not found');
+  const record = previous
+    ? {...previous, ...patch}
+    : {...add, id:globalThis.crypto?.randomUUID?.() || now + Math.random().toString(36).slice(2), created_at:now, updated_at:now};
+  const updated = previous ? saved.map(row => row.id === id ? record : row) : [record, ...saved];
+  storage.setItem(STORE, JSON.stringify(updated));
+  return record;
+}
+function applyRecord(record) {
+  records = [record, ...records.filter(row => String(row.id) !== String(record.id))];
+  if (config) {
+    records.sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)));
+    records = records.slice(0,LIMIT);
+  }
+  renderHistory();
+}
+function makeElement(tag, text, className) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+function renderHistory() {
+  const month = byId('month').value;
+  const selected = records
+    .filter(row => row.status !== REMOVED && /^\d{4}-\d{2}-\d{2}$/.test(row.data?.date) && row.data.date.startsWith(month + '-'))
+    .map(row => ({row, result:workTime(row.data.start,row.data.end,row.data.breakMinutes)}))
+    .filter(item => !item.result.error)
+    .sort((a,b) => b.row.data.date.localeCompare(a.row.data.date) || b.row.data.start.localeCompare(a.row.data.start));
+  byId('month-total').textContent = ready ? duration(selected.reduce((sum,item) => sum + item.result.net,0)) : '—';
+  byId('month-count').textContent = ready
+    ? selected.length + ' 筆紀錄' + (config && records.length >= LIMIT ? '（以最近 200 筆載入紀錄計算）' : '')
+    : '';
+  const list = byId('entries');
+  list.replaceChildren();
+  if (ready && !selected.length) list.append(makeElement('p','這個月還沒有工時紀錄。','hint'));
+  for (const {row, result} of selected) {
+    const data = row.data;
+    const card = makeElement('article','','card entry');
+    const title = makeElement('div','','entry-title');
+    title.append(makeElement('h3',data.date),makeElement('strong',duration(result.net)));
+    const actions = makeElement('div','','actions');
+    const edit = makeElement('button','編輯','secondary');
+    const remove = makeElement('button','移除','danger');
+    edit.onclick = () => editRecord(row);
+    remove.onclick = () => askRemove(row);
+    actions.append(edit,remove);
+    card.append(title,makeElement('p',data.start + '–' + data.end + (result.overnight ? '（隔天）' : '') + ' · 休息 ' + data.breakMinutes + ' 分','hint'),actions);
+    list.append(card);
   }
 }
-async function submitIssue(event) {
+function resetForm(date) {
+  byId('work-form').reset();
+  byId('work-date').value = date || localDate();
+  editedId = null;
+  byId('form-title').textContent = '工時計算';
+  byId('save').textContent = '儲存紀錄';
+  byId('cancel').hidden = true;
+  byId('form-message').textContent = '';
+  estimate();
+}
+function editRecord(row) {
+  if (saving) return;
+  const {date, start, end, breakMinutes} = row.data;
+  editedId = row.id;
+  byId('work-date').value = date;
+  byId('start-time').value = start;
+  byId('end-time').value = end;
+  byId('break-time').value = breakMinutes;
+  byId('form-title').textContent = '編輯工時';
+  byId('save').textContent = '儲存修改';
+  byId('cancel').hidden = false;
+  byId('form-message').textContent = '';
+  estimate();
+  navigate('calculate');
+}
+function askRemove(row) {
+  if (saving) return;
+  removeId = row.id;
+  byId('remove-date').textContent = row.data.date + ' · ' + row.data.start + '–' + row.data.end;
+  byId('remove-message').textContent = '';
+  byId('remove-dialog').showModal();
+}
+function setSaving(value) {
+  saving = value;
+  for (const id of ['save','cancel','remove','keep']) byId(id).disabled = value || !ready;
+}
+async function submit(event) {
   event.preventDefault();
-  const form = event.currentTarget;
-  const values = new FormData(form);
-  const row = {board:BOARD, status:PENDING};
-  for (const field of ['reporter', 'title', 'what', 'impact', 'ask', 'due']) row[field] = String(values.get(field) || '').trim();
-  const message = byId('issue-report-status');
-  if (Object.values(row).some(value => !value)) {
-    message.textContent = '請填寫所有欄位。';
+  if (!ready || saving) return;
+  const data = formData();
+  const result = workTime(data.start,data.end,data.breakMinutes);
+  if (result.error || !/^\d{4}-\d{2}-\d{2}$/.test(data.date)) {
+    byId('form-message').textContent = result.error || '請選擇工作日期。';
     return;
   }
-  const button = byId('issue-submit');
-  if (button.disabled) return;
-  button.disabled = true;
+  setSaving(true);
   try {
-    let id;
-    if (config) {
-      const response = await issueApi({}, {method:'POST', headers:{Prefer:'return=representation'}, body:JSON.stringify(row)});
-      const [saved] = await response.json();
-      id = saved?.id;
-      if (id == null) {
-        message.textContent = '已送出回報，但未取得回報編號。請在看板確認。';
-        form.reset();
-        await refreshIssues();
-        return;
-      }
-    } else {
-      id = globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
-      writeIssueStorage(issueStorageKey, [...readIssueStorage(issueStorageKey), {...row, id, created_at:new Date().toISOString()}]);
-    }
-    writeIssueStorage(sentIssueKey, [...readIssueStorage(sentIssueKey), String(id)]);
-    message.textContent = config
-      ? (issueStorageAvailable ? '回報已送出。' : '回報已送出，這個頁面會暫時記住回報紀錄。')
-      : (issueStorageAvailable ? '回報已存在這台裝置。' : '回報已暫存在這個頁面。');
-    form.reset();
-    issueRequest++;
-    await refreshIssues();
-  } catch { message.textContent = '送出主管回報失敗，請稍後再試。'; }
-  finally { button.disabled = false; }
+    applyRecord(await saveRecord(editedId,data,ACTIVE));
+    resetForm(data.date);
+    byId('month').value = data.date.slice(0,7);
+    navigate('history');
+  } catch { byId('form-message').textContent = '儲存失敗，請稍後再試。'; }
+  finally { setSaving(false); }
 }
-function openDecision(event) {
-  const button = event.target.closest('button[data-issue]');
-  if (!button) return;
-  const row = issues.find(issue => String(issue.id) === button.dataset.issue && issue.status === PENDING);
-  if (!row || !DECISIONS.includes(button.dataset.decision)) return;
-  selectedDecision = {id:row.id, decision:button.dataset.decision};
-  byId('decision-title').textContent = selectedDecision.decision + '｜' + row.title;
-  byId('decision-note').value = '';
-  byId('decision-status').textContent = '';
-  byId('decision-dialog').showModal();
-}
-async function submitDecision(event) {
-  event.preventDefault();
-  const button = byId('decision-submit');
-  if (!selectedDecision || button.disabled) return;
-  const {id, decision} = selectedDecision;
-  const patch = {status:DECIDED, decision, decision_note:byId('decision-note').value.trim(), decided_at:new Date().toISOString()};
-  button.disabled = true;
+async function removeRecord() {
+  if (saving) return;
+  const row = records.find(item => item.id === removeId);
+  if (!row) return;
+  setSaving(true);
   try {
-    if (config) {
-      await issueApi({id:'eq.' + id, board:'eq.' + BOARD}, {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify(patch)});
-    } else {
-      const rows = readIssueStorage(issueStorageKey);
-      writeIssueStorage(issueStorageKey, rows.map(row => row.id === id && row.status === PENDING ? {...row, ...patch} : row));
-    }
-    byId('decision-dialog').close();
-    issueRequest++;
-    await refreshIssues();
-  } catch { byId('decision-status').textContent = '送出裁示失敗，請稍後再試。'; }
-  finally { button.disabled = false; }
-}
-
-function showView() {
-  const requested = addressable ? new URLSearchParams(location.search).get('view') : location.hash.slice(1);
-  const view = ISSUE_VIEWS.includes(requested) ? requested : 'board';
-  byId('dashboard').hidden = view !== 'board';
-  byId('input-view').hidden = view !== 'input';
-  byId('report-view').hidden = view !== 'report';
-  for (const tab of ISSUE_VIEWS) byId('nav-' + tab).removeAttribute('aria-current');
-  byId('nav-' + view).setAttribute('aria-current','page');
+    applyRecord(await saveRecord(row.id,row.data,REMOVED));
+    if (editedId === row.id) resetForm();
+    byId('remove-dialog').close();
+  } catch { byId('remove-message').textContent = '移除失敗，請稍後再試。'; }
+  finally { setSaving(false); }
 }
 async function start() {
-  document.title = COMPANY + '｜經營看板';
-  byId('title').textContent = document.title;
-  for (const view of ISSUE_VIEWS) byId('nav-' + view).href = addressable ? viewUrl(view) : '#' + view;
-  window.addEventListener('hashchange', showView);
-  showView();
-  byId('metric').innerHTML = METRICS.map(metric => `<option value="${metric.id}">${metric.name}</option>`).join('');
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 180;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#122448'; ctx.fillRect(0,0,180,180);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 112px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(Array.from(COMPANY)[0],90,86);
-    const icon = document.createElement('link');
-    icon.rel = 'apple-touch-icon'; icon.href = canvas.toDataURL(); document.head.append(icon);
+  byId('version').textContent = '第 ' + APP_VERSION + ' 版';
+  byId('month').value = localDate().slice(0,7);
+  resetForm();
+  byId('work-form').addEventListener('input',estimate);
+  byId('work-form').addEventListener('submit',submit);
+  byId('cancel').onclick = () => { resetForm(); navigate('history'); };
+  byId('nav-calculate').onclick = () => navigate('calculate');
+  byId('nav-history').onclick = () => navigate('history');
+  byId('month').addEventListener('input',renderHistory);
+  byId('keep').onclick = () => byId('remove-dialog').close();
+  byId('remove').onclick = removeRecord;
+  byId('remove-dialog').addEventListener('cancel',event => { if (saving) event.preventDefault(); });
+  const mode = byId('mode');
+  mode.textContent = '正在載入工時紀錄…';
+  try {
+    const raw = await initialConfig;
+    if (raw === null) throw new Error('Config unavailable');
+    if (raw) {
+      config = JSON.parse(raw);
+      if (!config?.supabaseKey || new URL(config.supabaseUrl).protocol !== 'https:') throw new Error('Invalid config');
+    } else storage = localStorage;
+    records = await getRecords();
+    if (!Array.isArray(records)) throw new Error('Invalid records');
+    mode.textContent = config ? '工時紀錄儲存在課堂雲端資料庫' : '工時紀錄儲存在這台裝置的瀏覽器';
+    ready = true;
+    setSaving(false);
+  } catch {
+    mode.textContent = '無法載入工時紀錄，仍可試算。請重新整理後再儲存。';
+    byId('data-message').textContent = '工時紀錄尚未載入。';
   }
-  initialConfig = await loadConfig();
-  try { config = initialConfig ? JSON.parse(initialConfig) : null; }
-  catch { config = {}; }
-  const [title, copy] = modes[mode()];
-  byId('mode-title').textContent = title;
-  byId('mode-copy').textContent = copy;
-  byId('storage-copy').textContent = config ? '數字會存進大家共用的雲端資料庫。' : '數字會存在這台裝置。';
-  byId('report').addEventListener('submit', submitReport);
-  byId('open-qr').onclick = () => { showQr('board'); byId('qr-dialog').showModal(); };
-  byId('close-qr').onclick = () => byId('qr-dialog').close();
-  for (const view of ISSUE_VIEWS) byId('qr-' + view).onclick = () => showQr(view);
-  byId('issue-form').addEventListener('submit', submitIssue);
-  byId('pending-issues').addEventListener('click', openDecision);
-  byId('decision-form').addEventListener('submit', submitDecision);
-  byId('decision-close').onclick = () => byId('decision-dialog').close();
-  stamp();
-  render();
-  void refresh();
-  void refreshIssues();
-  setInterval(() => { void refresh(); void refreshIssues(); }, 10000);
-  if (online) setInterval(checkVersion, 30000);
+  renderHistory();
 }
 void start();
 </script>
